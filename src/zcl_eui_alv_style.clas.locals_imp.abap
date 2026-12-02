@@ -8,6 +8,9 @@ CLASS lcl_helper DEFINITION FINAL INHERITING FROM cl_gui_alv_grid.
       get_style_table IMPORTING io_grid               TYPE REF TO cl_gui_alv_grid
                       RETURNING VALUE(rr_style_table) TYPE REF TO lvc_t_data,
 
+      get_info_table  IMPORTING io_grid              TYPE REF TO cl_gui_alv_grid
+                      RETURNING VALUE(rr_info_table) TYPE REF TO lvc_t_info,
+
       get_data_table  IMPORTING io_grid              TYPE REF TO cl_gui_alv_grid
                       RETURNING VALUE(rr_data_table) TYPE REF TO data,
 
@@ -19,6 +22,10 @@ ENDCLASS.
 CLASS lcl_helper IMPLEMENTATION.
   METHOD get_style_table.
     GET REFERENCE OF io_grid->mt_data INTO rr_style_table.
+  ENDMETHOD.
+
+  METHOD get_info_table.
+    GET REFERENCE OF io_grid->mt_info INTO rr_info_table.
   ENDMETHOD.
 
   METHOD get_data_table.

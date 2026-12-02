@@ -73,6 +73,7 @@ CLASS zcl_eui_alv_style DEFINITION PUBLIC FINAL CREATE PUBLIC.
 
 
     DATA mr_data_table          TYPE REF TO data.
+    DATA mr_info_table          TYPE REF TO lvc_t_info.
     DATA mo_grid                TYPE REF TO cl_gui_alv_grid.
 
     METHODS:
@@ -100,36 +101,50 @@ CLASS zcl_eui_alv_style IMPLEMENTATION.
     mo_grid        = io_grid.
     mr_style_table = lcl_helper=>get_style_table( mo_grid ).
     mr_data_table  = lcl_helper=>get_data_table( mo_grid ).
+    mr_info_table  = lcl_helper=>get_info_table( mo_grid ).
   ENDMETHOD.
 
 
   METHOD _get_ready_columns.
     DATA: lt_fieldcatalog TYPE lvc_t_fcat,
           ls_column       TYPE ts_col_info.
-    FIELD-SYMBOLS: <ls_column>        TYPE ts_col_info,
-                   <lfs_fieldcatalog> TYPE lvc_s_fcat.
+    FIELD-SYMBOLS: <lt_info> TYPE lvc_t_info,
+                   <ls_info> TYPE lvc_s_info.
 
-    rt_columns = it_columns[].
+    ASSIGN mr_info_table->* TO <lt_info>.
 
-    mo_grid->get_frontend_fieldcatalog( IMPORTING et_fieldcatalog = lt_fieldcatalog ).
-
-    LOOP AT rt_columns ASSIGNING <ls_column>.
-      IF  ( <ls_column>-column IS INITIAL     AND <ls_column>-col_pos IS INITIAL )
-       OR ( <ls_column>-column IS NOT INITIAL AND <ls_column>-col_pos IS NOT INITIAL ).
+    LOOP AT it_columns INTO ls_column.
+      IF  ( ls_column-column IS INITIAL     AND ls_column-col_pos IS INITIAL )
+       OR ( ls_column-column IS NOT INITIAL AND ls_column-col_pos IS NOT INITIAL ).
         zcx_eui_no_check=>raise_sys_error( iv_message = 'Pass the column name or col_pos field'(e01) ).
       ENDIF.
 
-      IF <ls_column>-column IS NOT INITIAL.
-        READ TABLE lt_fieldcatalog ASSIGNING <lfs_fieldcatalog> WITH KEY fieldname = <ls_column>-column.
+      " LVC_S_DATA-COL_POS (the same as LVC_S_INFO-COL_POS) is a position among displayed columns only.
+      " LVC_S_FCAT-COL_POS also counts NO_OUT columns
+      IF ls_column-column IS NOT INITIAL.
+        READ TABLE <lt_info> ASSIGNING <ls_info> WITH KEY fieldname = ls_column-column.
       ELSE.
-        READ TABLE lt_fieldcatalog ASSIGNING <lfs_fieldcatalog> WITH KEY col_pos = <ls_column>-col_pos.
+        READ TABLE <lt_info> ASSIGNING <ls_info> WITH KEY col_pos = ls_column-col_pos.
+      ENDIF.
+      IF sy-subrc = 0.
+        ls_column-column  = <ls_info>-fieldname.
+        ls_column-col_pos = <ls_info>-col_pos.
+        APPEND ls_column TO rt_columns.
+        CONTINUE.
+      ENDIF.
+
+      " Hidden column has no cells -> just skip it
+      IF lt_fieldcatalog IS INITIAL.
+        mo_grid->get_backend_fieldcatalog( IMPORTING et_fieldcatalog = lt_fieldcatalog ).
+      ENDIF.
+      IF ls_column-column IS NOT INITIAL.
+        READ TABLE lt_fieldcatalog TRANSPORTING NO FIELDS WITH KEY fieldname = ls_column-column.
+      ELSE.
+        READ TABLE lt_fieldcatalog TRANSPORTING NO FIELDS WITH KEY col_pos = ls_column-col_pos.
       ENDIF.
       IF sy-subrc <> 0.
         zcx_eui_no_check=>raise_sys_error( iv_message = 'The column was not found in the catalogue'(e02) ).
       ENDIF.
-
-      <ls_column>-column  = <lfs_fieldcatalog>-fieldname.
-      <ls_column>-col_pos = <lfs_fieldcatalog>-col_pos.
     ENDLOOP.
 
     SORT rt_columns BY col_pos.
@@ -189,7 +204,8 @@ CLASS zcl_eui_alv_style IMPLEMENTATION.
 
         " Filter by Columns
         CLEAR: ls_col, lv_col_ok.
-        IF lt_columns IS NOT INITIAL.
+        " Not LT_COLUMNS! All passed columns can be hidden
+        IF it_columns IS NOT INITIAL.
           " Find column name from col_pos in style row
           READ TABLE lt_columns WITH KEY col_pos = <ls_style_row>-col_pos BINARY SEARCH INTO ls_col.
           lv_col_ok = sy-subrc.
