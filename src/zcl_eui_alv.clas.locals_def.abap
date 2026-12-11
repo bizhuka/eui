@@ -20,6 +20,9 @@ ENDCLASS.
 
 CLASS lcl_helper DEFINITION FINAL.
   PUBLIC SECTION.
+    " Replaces standard 'Copy row' for tables with ranges & tables
+    CONSTANTS mc_copy_row TYPE ui_func VALUE 'EUI_COPY_ROW'.
+
     DATA:
       " Owner class
       mo_eui_alv            TYPE REF TO zcl_eui_alv,
@@ -181,7 +184,14 @@ CLASS lcl_helper DEFINITION FINAL.
 
       _sort_source_table_by_key
         IMPORTING
-          ir_table_desc TYPE REF TO cl_abap_tabledescr.
+          ir_table_desc TYPE REF TO cl_abap_tabledescr,
+
+      _has_complex_fields
+        RETURNING VALUE(rv_has) TYPE abap_bool,
+
+      _copy_rows
+        IMPORTING
+          io_grid TYPE REF TO cl_gui_alv_grid.
 ENDCLASS.
 
 CLASS lcl_gui_alv_grid DEFINITION INHERITING FROM cl_gui_alv_grid FINAL.
