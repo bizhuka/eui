@@ -786,6 +786,67 @@ CLASS lcl_helper IMPLEMENTATION.
      iv_param_nam_00 = 'SENDER'          iv_param_val_00 = sender
      iv_param_nam_01 = 'E_OBJECT'        iv_param_val_01 = e_object
      iv_param_nam_02 = 'E_INTERACTIVE'   iv_param_val_02 = e_interactive ).
+
+    " Standard 'Copy row' fills the new row from visible cells only:
+    " ranges & tables are lost, just their *_UI text is copied
+    CHECK e_object IS NOT INITIAL AND _has_complex_fields( ) = abap_true.
+    FIELD-SYMBOLS <ls_button> TYPE stb_button.
+    LOOP AT e_object->mt_toolbar ASSIGNING <ls_button>
+         WHERE function = cl_gui_alv_grid=>mc_fc_loc_copy_row.
+      <ls_button>-function = mc_copy_row.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD _has_complex_fields.
+    " Filled in SET_FIELD_DESC
+    LOOP AT mt_sub_field TRANSPORTING NO FIELDS
+         WHERE ui_type = zcl_eui_type=>mc_ui_type-table
+            OR ui_type = zcl_eui_type=>mc_ui_type-range.  "#EC CI_HASHSEQ
+      rv_has = abap_true.
+      EXIT.
+    ENDLOOP.
+  ENDMETHOD.
+
+  METHOD _copy_rows.
+    DATA lv_valid  TYPE char01.
+    DATA lt_row    TYPE lvc_t_row.
+    DATA ls_row    TYPE lvc_s_row.
+    DATA lv_index  TYPE sytabix.
+    DATA lr_copy   TYPE REF TO data.
+    DATA ls_stable TYPE lvc_s_stbl.
+    FIELD-SYMBOLS <lt_table> TYPE STANDARD TABLE.
+    FIELD-SYMBOLS <ls_src>   TYPE any.
+    FIELD-SYMBOLS <ls_copy>  TYPE any.
+
+    " Take the last input first
+    io_grid->check_changed_data( IMPORTING e_valid = lv_valid ).
+    CHECK lv_valid = abap_true.
+
+    " Selected rows or the current one
+    io_grid->get_selected_rows( IMPORTING et_index_rows = lt_row ).
+    DELETE lt_row WHERE rowtype IS NOT INITIAL. " no totals
+    IF lt_row IS INITIAL.
+      io_grid->get_current_cell( IMPORTING es_row_id = ls_row ).
+      CHECK ls_row-index > 0 AND ls_row-rowtype IS INITIAL.
+      APPEND ls_row TO lt_row.
+    ENDIF.
+
+    ASSIGN mr_table->* TO <lt_table>.
+    CREATE DATA lr_copy LIKE LINE OF <lt_table>.
+    ASSIGN lr_copy->* TO <ls_copy>.
+
+    " Whole line with ranges & tables. From the bottom, indexes stay valid
+    SORT lt_row BY index DESCENDING.
+    LOOP AT lt_row INTO ls_row.
+      READ TABLE <lt_table> ASSIGNING <ls_src> INDEX ls_row-index.
+      CHECK sy-subrc = 0.
+      <ls_copy> = <ls_src>.
+      lv_index  = ls_row-index + 1.
+      INSERT <ls_copy> INTO <lt_table> INDEX lv_index.
+    ENDLOOP.
+
+    ls_stable-row = ls_stable-col = abap_true.
+    io_grid->refresh_table_display( is_stable = ls_stable ).
   ENDMETHOD.
 
   METHOD on_menu_button.
@@ -807,6 +868,11 @@ CLASS lcl_helper IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD on_user_command.
+    IF e_ucomm = mc_copy_row.
+      _copy_rows( sender ).
+      RETURN.
+    ENDIF.
+
     mo_eui_alv->mo_event_caller->call_handlers(
      iv_of_class     = 'CL_GUI_ALV_GRID'
      iv_for_event    = 'USER_COMMAND'
