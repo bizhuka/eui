@@ -788,7 +788,7 @@ CLASS lcl_helper IMPLEMENTATION.
      iv_param_nam_02 = 'E_INTERACTIVE'   iv_param_val_02 = e_interactive ).
 
     " Standard 'Copy row' fills the new row from visible cells only:
-    " ranges & tables are lost, just their *_UI text is copied
+    " ranges & tables are lost, just their *_UI text is copied. Long texts are cut
     CHECK e_object IS NOT INITIAL AND _has_complex_fields( ) = abap_true.
     FIELD-SYMBOLS <ls_button> TYPE stb_button.
     LOOP AT e_object->mt_toolbar ASSIGNING <ls_button>
@@ -801,7 +801,8 @@ CLASS lcl_helper IMPLEMENTATION.
     " Filled in SET_FIELD_DESC
     LOOP AT mt_sub_field TRANSPORTING NO FIELDS
          WHERE ui_type = zcl_eui_type=>mc_ui_type-table
-            OR ui_type = zcl_eui_type=>mc_ui_type-range.  "#EC CI_HASHSEQ
+            OR ui_type = zcl_eui_type=>mc_ui_type-range
+            OR ui_type = zcl_eui_type=>mc_ui_type-string. "#EC CI_HASHSEQ
       rv_has = abap_true.
       EXIT.
     ENDLOOP.
